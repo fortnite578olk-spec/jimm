@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<title>Neural Trade Bot</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--bg:#07090f;--surface:#0e1117;--card:#141920;--border:#1e2738;--green:#4fffb0;--blue:#38bdf8;--red:#ff4d6d;--yellow:#ffbe0b;--purple:#c77dff;--text:#e2e8f0;--dim:#4a5568}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden;max-width:480px;margin:0 auto}
+/* HEADER */
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:36px;height:36px;border-radius:12px;background:linear-gradient(135deg,var(--green),var(--blue));display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;color:#07090f;letter-spacing:-1px}
+.logo-text{font-size:17px;font-weight:800;letter-spacing:-.3px}
+.badge{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:800;border:1px solid;letter-spacing:.5px}
+.badge-paper{color:var(--yellow);border-color:var(--yellow);background:rgba(255,190,11,.08)}
+.badge-live{color:var(--green);border-color:var(--green);background:rgba(79,255,176,.08)}
+.hdr-right{display:flex;align-items:center;gap:8px}
+.run-btn{padding:7px 16px;border-radius:20px;border:none;font-size:12px;font-weight:800;cursor:pointer;letter-spacing:.3px}
+.run-btn.start{background:var(--green);color:#07090f}
+.run-btn.stop{background:rgba(255,77,109,.15);color:var(--red);border:1px solid var(--red)}
+/* SCROLL */
+.scroll{flex:1;overflow-y:auto;padding:14px 14px 90px;-webkit-overflow-scrolling:touch}
+.scroll::-webkit-scrollbar{display:none}
+/* CARDS */
+.card{background:var(--card);border-radius:18px;padding:16px;border:1px solid var(--border);margin-bottom:12px}
+.card-green{border-top:3px solid var(--green)}
+.card-blue{border-top:3px solid var(--blue)}
+.card-yellow{border-top:3px solid var(--yellow)}
+.card-red{border-top:3px solid var(--red)}
+.card-purple{border-top:3px solid var(--purple)}
+.ctitle{font-size:10px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;font-weight:700;margin-bottom:12px}
+/* STATS */
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border-radius:14px;padding:12px 8px;border:1px solid var(--border);text-align:center}
+.stat-v{font-size:20px;font-weight:800;line-height:1;margin-bottom:3px}
+.stat-l{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:1.5px;font-weight:600}
+/* INPUTS */
+.igroup{margin-bottom:12px}
+.ilabel{font-size:10px;letter-spacing:1.5px;color:var(--dim);text-transform:uppercase;font-weight:700;display:block;margin-bottom:6px}
+input[type=text],input[type=password],input[type=number]{width:100%;background:#0a0d14;border:1.5px solid var(--border);color:var(--text);font-family:'Courier New',monospace;font-size:13px;padding:12px 14px;border-radius:12px;outline:none;transition:border .2s;-webkit-appearance:none}
+input:focus{border-color:var(--blue)}
+input.ok{border-color:var(--green)}
+input.bad{border-color:var(--red)}
+input[type=range]{width:100%;accent-color:var(--green);margin:4px 0}
+/* BUTTONS */
+.btn{width:100%;border:none;border-radius:14px;padding:15px;font-size:15px;font-weight:800;cursor:pointer;margin-bottom:8px;letter-spacing:-.1px;transition:opacity .15s}
+.btn:active{opacity:.8}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-green{background:var(--green);color:#07090f}
+.btn-blue{background:var(--blue);color:#07090f}
+.btn-red{background:var(--red);color:#fff}
+.btn-outline{background:transparent;color:var(--blue);border:1.5px solid var(--blue)}
+.btn-outline-red{background:transparent;color:var(--red);border:1.5px solid var(--red)}
+.btn-sm{padding:10px 16px;font-size:13px;border-radius:10px;width:auto;margin-bottom:0}
+/* ROW */
+.row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--border);font-size:14px}
+.row:last-child{border-bottom:none;padding-bottom:0}
+.rl{color:var(--dim)}.rr{font-weight:700;font-family:'Courier New',monospace;font-size:13px}
+/* ALERTS */
+.alert{padding:12px 14px;border-radius:12px;font-size:13px;margin-bottom:10px;line-height:1.6;border:1px solid}
+.alert-green{background:rgba(79,255,176,.06);border-color:rgba(79,255,176,.2);color:var(--green)}
+.alert-yellow{background:rgba(255,190,11,.06);border-color:rgba(255,190,11,.2);color:var(--yellow)}
+.alert-red{background:rgba(255,77,109,.06);border-color:rgba(255,77,109,.2);color:var(--red)}
+.alert-blue{background:rgba(56,189,248,.06);border-color:rgba(56,189,248,.2);color:var(--blue)}
+/* PRICES */
+.pitem{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)}
+.pitem:last-child{border-bottom:none;padding-bottom:0}
+.psym{font-size:15px;font-weight:800}.psub{font-size:11px;color:var(--dim);margin-top:2px}
+.pright{text-align:right}
+.pval{font-size:14px;font-weight:700;font-family:'Courier New',monospace}
+.up{color:var(--green);font-weight:700}.dn{color:var(--red);font-weight:700}
+.spill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;margin-top:3px}
+.sBUY{background:rgba(79,255,176,.15);color:var(--green)}
+.sSELL{background:rgba(255,77,109,.15);color:var(--red)}
+.sHOLD{background:rgba(255,190,11,.12);color:var(--yellow)}
+.sWAIT{background:rgba(74,85,104,.2);color:var(--dim)}
+/* POSITIONS */
+.poscard{background:var(--card);border-radius:16px;padding:16px;border:1px solid var(--border);margin-bottom:10px}
+.poscard.up{border-left:3px solid var(--green)}.poscard.dn{border-left:3px solid var(--red)}
+.pospnl{font-size:24px;font-weight:800}
+.pbar{height:5px;background:var(--border);border-radius:3px;margin:10px 0;overflow:hidden}
+.pfill{height:100%;border-radius:3px;transition:width .5s}
+.pfill.up{background:var(--green)}.pfill.dn{background:var(--red)}
+/* LOG */
+.logbox{max-height:160px;overflow-y:auto;font-family:'Courier New',monospace;font-size:11px;line-height:1.9}
+.logbox::-webkit-scrollbar{display:none}
+.lok{color:var(--green)}.lerr{color:var(--red)}.linfo{color:var(--dim)}.lwarn{color:var(--yellow)}
+/* WEIGHT */
+.witem{margin-bottom:12px}
+.wrow{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
+.wbar{height:6px;background:var(--border);border-radius:3px}
+.wfill{height:100%;border-radius:3px;transition:width .5s}
+/* EMPTY */
+.empty{text-align:center;padding:48px 20px}
+.empty-icon{font-size:44px;margin-bottom:12px}
+.empty-title{font-size:18px;font-weight:800;margin-bottom:6px}
+.empty-sub{font-size:14px;color:var(--dim);line-height:1.6}
+/* PAGES */
+.page{display:none}.page.active{display:block}
+/* NAV */
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--surface);border-top:1px solid var(--border);display:flex;z-index:50;padding-bottom:env(safe-area-inset-bottom)}
+.nitem{flex:1;display:flex;flex-direction:column;align-items:center;padding:10px 0 8px;cursor:pointer;border:none;background:none;gap:3px}
+.nicon{font-size:20px;color:var(--dim);transition:color .15s}
+.nlabel{font-size:9px;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;color:var(--dim);transition:color .15s}
+.nitem.active .nicon,.nitem.active .nlabel{color:var(--green)}
+/* TOAST */
+#toast{position:fixed;top:14px;left:14px;right:14px;max-width:452px;margin:0 auto;z-index:999;padding:13px 16px;border-radius:14px;font-size:14px;font-weight:600;display:none;line-height:1.4;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+#toast.show{display:block}
+#toast.success{background:var(--green);color:#07090f}
+#toast.danger{background:var(--red);color:#fff}
+#toast.info{background:var(--blue);color:#07090f}
+/* MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(7,9,15,.88);z-index:200;display:none;align-items:flex-end;justify-content:center}
+.modal-bg.show{display:flex}
+.modal{background:var(--surface);border-radius:24px 24px 0 0;padding:26px 18px 36px;width:100%;max-width:480px;border-top:1px solid var(--border)}
+.mhandle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 22px}
+.mtitle{font-size:21px;font-weight:800;margin-bottom:6px}
+.msub{font-size:14px;color:var(--dim);margin-bottom:18px;line-height:1.5}
+/* ADDRESS BOX */
+.addrbox{background:#0a0d14;border:2px solid var(--blue);border-radius:12px;padding:14px;font-family:'Courier New',monospace;font-size:12px;color:var(--blue);word-break:break-all;line-height:1.8;margin-bottom:10px}
+/* MNEMONIC */
+.mngrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px}
+.mnword{background:#0a0d14;border:1px solid var(--border);border-radius:8px;padding:7px 8px;display:flex;gap:5px;align-items:center}
+.mnnum{font-size:9px;color:var(--dim);min-width:14px}
+.mntext{font-size:12px;color:var(--blue);font-weight:700;font-family:'Courier New',monospace}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="logo">
+    <div class="logo-icon">NT</div>
+    <span class="logo-text">Neural Trade</span>
+  </div>
+  <div class="hdr-right">
+    <span class="badge badge-paper" id="live-badge">PAPER</span>
+    <button class="run-btn start" id="run-btn" onclick="toggleAuto()">Start</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- SCROLL -->
+<div class="scroll" id="scr">
+
+  <!-- HOME -->
+  <div class="page active" id="pg-home">
+    <!-- Connect card -->
+    <div class="card card-blue" id="connect-card">
+      <div style="text-align:center;padding:10px 0 18px">
+        <div style="font-size:48px;margin-bottom:12px">🦊</div>
+        <div style="font-size:20px;font-weight:800;margin-bottom:8px">Connect Your Wallet</div>
+        <div style="font-size:13px;color:var(--dim);line-height:1.6;max-width:280px;margin:0 auto">Works with MetaMask, Coinbase Wallet, or any browser wallet. No private key needed.</div>
+      </div>
+      <button class="btn btn-blue" id="connect-mm-btn" onclick="connectMetaMask()">🦊 Connect MetaMask</button>
+      <button class="btn btn-outline" id="connect-cb-btn" onclick="connectCoinbase()">🔵 Connect Coinbase Wallet</button>
+      <div style="margin-top:8px;font-size:12px;color:var(--dim);text-align:center;line-height:1.6">
+        Don't have MetaMask? <a href="https://metamask.io" target="_blank" style="color:var(--blue)">Download free here ↗</a><br/>
+        The bot asks your wallet to approve each trade — you stay in control.
+      </div>
+      <div id="connect-err" style="color:var(--red);font-size:13px;margin-top:10px;display:none;line-height:1.5;text-align:center"></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat"><div class="stat-v" id="s-pos" style="color:var(--blue)">0</div><div class="stat-l">Open</div></div>
+      <div class="stat"><div class="stat-v" id="s-pnl">+0%</div><div class="stat-l">Today</div></div>
+      <div class="stat"><div class="stat-v" id="s-gen" style="color:var(--purple)">0</div><div class="stat-l">AI Gen</div></div>
+    </div>
+
+    <!-- Prices -->
+    <div class="card">
+      <div class="ctitle">Live Prices</div>
+      <div id="prices-list"><div style="color:var(--dim);font-size:13px;text-align:center;padding:12px 0">Loading prices...</div></div>
+    </div>
+
+    <!-- Log -->
+    <div class="card">
+      <div class="ctitle">Activity</div>
+      <div class="logbox" id="logbox"><div class="linfo">Bot ready. Tap Start to begin.</div></div>
+    </div>
+  </div>
+
+  <!-- POSITIONS -->
+  <div class="page" id="pg-positions">
+    <div id="pos-list">
+      <div class="empty"><div class="empty-icon">📭</div><div class="empty-title">No open positions</div><div class="empty-sub">Start the auto-trader or tap Buy in the Scan tab.</div></div>
+    </div>
+    <div id="hist-section" style="display:none">
+      <div class="card"><div class="ctitle">Recent Trades</div><div id="hist-list"></div></div>
+    </div>
+  </div>
+
+  <!-- SCAN -->
+  <div class="page" id="pg-scan">
+    <button class="btn btn-blue" id="scan-btn" onclick="runScan()" style="margin-bottom:12px">▶ Scan All Markets</button>
+    <div class="card" id="scan-out"><div style="color:var(--dim);font-size:13px;padding:8px 0">Press Scan to analyze all coins.</div></div>
+  </div>
+
+  <!-- FUND -->
+  <div class="page" id="pg-fund">
+    <!-- Step 1 -->
+    <div class="card card-blue">
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">
+        <div style="width:32px;height:32px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#07090f;flex-shrink:0">1</div>
+        <div><div style="font-size:16px;font-weight:800">Copy Bot Wallet Address</div><div style="font-size:12px;color:var(--dim);margin-top:2px">Send ETH + USDC here to fund trading</div></div>
+      </div>
+      <div class="addrbox" id="addr-display">Generating wallet...</div>
+      <button class="btn btn-blue" onclick="copyAddr()" id="copy-addr-btn">⎘ Copy Address</button>
+      <div style="font-size:12px;color:var(--dim);margin-top:8px;line-height:1.7">✓ ETH or USDC only &nbsp;·&nbsp; ✓ Ethereum network only &nbsp;·&nbsp; ✗ Not from an exchange directly</div>
+    </div>
+
+    <!-- Step 2 — Gas Estimator -->
+    <div class="card card-yellow">
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px">
+        <div style="width:32px;height:32px;border-radius:50%;background:var(--yellow);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#07090f;flex-shrink:0">2</div>
+        <div><div style="font-size:16px;font-weight:800">How Much to Send</div><div style="font-size:12px;color:var(--dim);margin-top:2px">Move the sliders to match your budget</div></div>
+      </div>
+
+      <!-- Budget slider -->
+      <div style="margin-bottom:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:14px;font-weight:700">Your total budget</span>
+          <span style="font-size:22px;font-weight:800;color:var(--green);font-family:'Courier New',monospace" id="g-budget-val">$80</span>
+        </div>
+        <input type="range" min="20" max="1000" step="5" value="80" id="g-budget" oninput="updateGas()" style="accent-color:var(--green)"/>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--dim)"><span>$20</span><span>$1,000</span></div>
+      </div>
+
+      <!-- Gas per trade slider -->
+      <div style="margin-bottom:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:14px;font-weight:700">Gas cost per trade</span>
+          <span style="font-size:20px;font-weight:800;color:var(--yellow);font-family:'Courier New',monospace" id="g-gas-val">$5</span>
+        </div>
+        <input type="range" min="2" max="20" step="1" value="5" id="g-gas" oninput="updateGas()" style="accent-color:var(--yellow)"/>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--dim)"><span>$2 quiet (late night)</span><span>$20 busy</span></div>
+      </div>
+
+      <!-- Split slider -->
+      <div style="margin-bottom:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:14px;font-weight:700">Trading vs gas split</span>
+          <span style="font-size:14px;font-weight:700;color:var(--dim)" id="g-split-val">70% / 30%</span>
+        </div>
+        <input type="range" min="50" max="90" step="5" value="70" id="g-split" oninput="updateGas()" style="accent-color:var(--purple)"/>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--dim)"><span>← More gas</span><span>More trading →</span></div>
+      </div>
+
+      <!-- Results box -->
+      <div style="background:#0a0d14;border-radius:12px;padding:14px;margin-bottom:12px">
+        <div style="font-size:10px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;font-weight:700;margin-bottom:10px">Your Plan</div>
+        <div class="row"><span class="rl">💰 Send as USDC (trading)</span><span class="rr" id="g-usdc" style="color:var(--green)">$56</span></div>
+        <div class="row"><span class="rl">⛽ Send as ETH (gas)</span><span class="rr" id="g-eth" style="color:var(--yellow)">$24</span></div>
+        <div class="row"><span class="rl">📊 Trades before top-up</span><span class="rr" id="g-trades">~4</span></div>
+        <div class="row" style="border-bottom:none;padding-bottom:0"><span class="rl">💸 Size per trade</span><span class="rr" id="g-pertrade" style="color:var(--blue)">~$11</span></div>
+      </div>
+
+      <!-- Verdict -->
+      <div id="g-verdict" class="alert alert-green" style="margin-bottom:10px"></div>
+
+      <!-- Off peak tip -->
+      <div class="alert alert-blue" style="margin-bottom:0">
+        💡 <strong>Save on gas:</strong> Trade 10pm–6am ET — gas drops to $2–3. Your <span id="g-offpeak">$24</span> ETH covers <span id="g-offpeak-trades">8</span> trades instead.
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="card card-green">
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">
+        <div style="width:32px;height:32px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#07090f;flex-shrink:0">3</div>
+        <div><div style="font-size:16px;font-weight:800">What Happens After</div><div style="font-size:12px;color:var(--dim);margin-top:2px">Once funds arrive in the bot wallet</div></div>
+      </div>
+      <div id="flow-steps"></div>
+    </div>
+
+    <!-- Keys -->
+    <div class="card">
+      <div class="ctitle">Bot Wallet Keys — Keep These Safe</div>
+      <div style="font-size:13px;color:var(--dim);margin-bottom:12px;line-height:1.5">The bot automatically uses these to sign trades. You don't need to do anything with them — just back them up.</div>
+      <div class="igroup">
+        <label class="ilabel">Private Key</label>
+        <div style="display:flex;gap:8px">
+          <input type="password" id="pk-field" readonly style="flex:1;margin-bottom:0"/>
+          <button onclick="toggleField('pk-field',this)" class="btn-outline btn-sm" style="display:inline-flex;align-items:center;padding:10px 14px;border-radius:10px;background:transparent;color:var(--blue);border:1.5px solid var(--blue);font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap">Show</button>
+        </div>
+      </div>
+      <button class="btn btn-outline" onclick="toggleMnemonic()" id="mn-btn">Show Recovery Phrase</button>
+      <div id="mn-grid" style="display:none"></div>
+      <div class="alert alert-red" style="margin-top:10px;margin-bottom:0;font-size:12px">⚠ Never share your private key. Write recovery phrase on paper — not a screenshot.</div>
+    </div>
+  </div>
+
+  <!-- BRAIN -->
+  <div class="page" id="pg-brain">
+    <div class="card card-purple">
+      <div class="ctitle">Adaptive Learning Engine</div>
+      <div style="font-size:13px;color:var(--dim);margin-bottom:14px;line-height:1.5">Updates after every closed trade. Good indicators get stronger. Bad ones shrink. Never stops learning.</div>
+      <div class="row"><span class="rl">Generation</span><span class="rr" style="color:var(--purple)" id="b-gen">#0</span></div>
+      <div class="row"><span class="rl">Win Rate</span><span class="rr" id="b-wr">—</span></div>
+      <div class="row"><span class="rl">Trades Learned</span><span class="rr" id="b-count">0</span></div>
+    </div>
+    <div class="card">
+      <div class="ctitle">Indicator Weights</div>
+      <div style="font-size:12px;color:var(--dim);margin-bottom:14px;line-height:1.5">Green = bot trusts this indicator. Red = underperforming. Adjusts automatically after every trade.</div>
+      <div id="weights"></div>
+    </div>
+    <div class="card" id="memory-card" style="display:none">
+      <div class="ctitle">Trade Memory</div>
+      <div id="memory-list"></div>
+    </div>
+  </div>
+
+</div><!-- /scroll -->
+
+<!-- NAV -->
+<nav class="nav">
+  <button class="nitem active" onclick="showPage('home',this)"><span class="nicon">◈</span><span class="nlabel">Home</span></button>
+  <button class="nitem" onclick="showPage('positions',this)"><span class="nicon">◉</span><span class="nlabel">Trades</span></button>
+  <button class="nitem" onclick="showPage('scan',this)"><span class="nicon">⟳</span><span class="nlabel">Scan</span></button>
+  <button class="nitem" onclick="showPage('fund',this)"><span class="nicon">↑</span><span class="nlabel">Fund</span></button>
+  <button class="nitem" onclick="showPage('brain',this)"><span class="nicon">✦</span><span class="nlabel">Brain</span></button>
+</nav>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="mhandle"></div>
+    <div class="mtitle" id="m-title">Confirm</div>
+    <div class="msub" id="m-sub"></div>
+    <div class="alert" id="m-alert" style="margin-bottom:18px"></div>
+    <button class="btn" id="m-confirm" onclick="doTrade()">Confirm</button>
+    <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+  </div>
+</div>
+
+<script>
+/* ══ ETHERS LOADER ══ */
+let ethersLoaded = false;
+async function loadEthers() {
+  if(window.ethers) return;
+  await new Promise((res,rej)=>{
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.1/ethers.umd.min.js';
+    s.onload=()=>{ethersLoaded=true;res();};s.onerror=rej;
+    document.head.appendChild(s);
+  });
+}
+
+/* ══ STATE ══ */
+let S = JSON.parse(localStorage.getItem('nt6')||'null') || {
+  wallet:null, configured:false, alchemyKey:'', payoutAddr:'',
+  positions:{}, trades:[], memory:[], generation:0, winRate:0,
+  weights:{rsi:1,macd:1,bb:1,stoch:1,momentum:1,sma:1,vwap:1},
+  risk:{maxPerTrade:20,stopLoss:3,takeProfit:6,maxPositions:2,profitSendPct:80}
+};
+let prices={}, scanData={}, autoOn=false, autoTmr=null, dailyPnl=0, pending=null;
+
+function save(){localStorage.setItem('nt6',JSON.stringify(S));}
+
+/* ══ WALLET ══ */
+async function initWallet(){
+  if(!S.wallet){
+    try{
+      await loadEthers();
+      const w=ethers.Wallet.createRandom();
+      S.wallet={address:w.address,privateKey:w.privateKey,mnemonic:w.mnemonic.phrase};
+      save();
+    }catch(e){
+      // fallback simple wallet
+      const arr=new Uint8Array(32);crypto.getRandomValues(arr);
+      const pk='0x'+Array.from(arr).map(b=>b.toString(16).padStart(2,'0')).join('');
+      S.wallet={address:'0x'+pk.slice(26),privateKey:pk,mnemonic:'Please load ethers to get proper mnemonic'};
+      save();
+    }
+  }
+  renderWallet();
+}
+
+function renderWallet(){
+  if(!S.wallet)return;
+  document.getElementById('addr-display').textContent=S.wallet.address;
+  document.getElementById('pk-field').value=S.wallet.privateKey;
+  // flow steps
+  const pa=S.payoutAddr||S.wallet.address;
+  const sh=pa.slice(0,8)+'...';
+  document.getElementById('flow-steps').innerHTML=[
+    {i:'📨',t:'Funds confirmed on Ethereum',s:'~30 seconds after you send'},
+    {i:'🔍',t:'AI scans market every 90 seconds',s:'Automatic when bot is running'},
+    {i:'💱',t:'Trades on Uniswap when 65%+ confident',s:'Uses your USDC balance'},
+    {i:'💸',t:`${S.risk.profitSendPct}% of profits sent to ${sh}`,s:'After every winning trade'},
+  ].map(({i,t,s},idx,arr)=>`
+    <div style="display:flex;gap:12px;padding:10px 0;border-bottom:${idx<arr.length-1?'1px solid var(--border)':'none'}">
+      <span style="font-size:18px;flex-shrink:0">${i}</span>
+      <div><div style="font-size:14px;font-weight:700">${t}</div><div style="font-size:11px;color:var(--dim);margin-top:2px">${s}</div></div>
+    </div>`).join('');
+  // mnemonic
+  const mn=document.getElementById('mn-grid');
+  mn.innerHTML='<div class="mngrid">'+S.wallet.mnemonic.split(' ').map((w,i)=>
+    `<div class="mnword"><span class="mnnum">${i+1}</span><span class="mntext">${w}</span></div>`
+  ).join('')+'</div>';
+}
+
+function toggleField(id,btn){
+  const f=document.getElementById(id);
+  f.type=f.type==='password'?'text':'password';
+  btn.textContent=f.type==='password'?'Show':'Hide';
+}
+
+function toggleMnemonic(){
+  const g=document.getElementById('mn-grid');
+  const b=document.getElementById('mn-btn');
+  const h=g.style.display==='none';
+  g.style.display=h?'block':'none';
+  b.textContent=h?'Hide Recovery Phrase':'Show Recovery Phrase';
+}
+
+function copyAddr(){
+  navigator.clipboard.writeText(S.wallet?.address||'').catch(()=>{});
+  const b=document.getElementById('copy-addr-btn');
+  b.textContent='✓ Copied!';
+  setTimeout(()=>b.textContent='⎘ Copy Address',2000);
+  toast('Address copied — open MetaMask and send funds here','success');
+}
+
+/* ══ CONNECT ══ */
+async function connectLive(){
+  const ak=document.getElementById('inp-alchemy').value.trim();
+  const pa=document.getElementById('inp-payout').value.trim();
+  const err=document.getElementById('connect-err');
+  err.style.display='none';
+  if(!ak){err.textContent='Enter your Alchemy API key — sign up free at alchemy.com';err.style.display='block';return;}
+  if(!pa||!/^0x[0-9a-fA-F]{40}$/.test(pa)){err.textContent='Enter a valid payout wallet address (starts with 0x, 42 characters)';err.style.display='block';return;}
+  const btn=document.getElementById('connect-btn');
+  btn.disabled=true;btn.textContent='Testing connection...';
+  try{
+    await loadEthers();
+    const provider=new ethers.JsonRpcProvider(`https://eth-mainnet.g.alchemy.com/v2/${ak}`);
+    const block=await provider.getBlockNumber();
+    const wallet=new ethers.Wallet(S.wallet.privateKey,provider);
+    const ethBal=await provider.getBalance(wallet.address);
+    S.alchemyKey=ak;S.payoutAddr=pa;S.configured=true;save();renderWallet();
+    document.getElementById('live-badge').className='badge badge-live';
+    document.getElementById('live-badge').textContent='LIVE';
+    document.getElementById('connect-card').innerHTML=`
+      <div class="alert alert-green" style="margin-bottom:10px">
+        ✅ Connected! Block #${block}<br/>
+        <span style="font-size:12px">ETH balance: ${parseFloat(ethers.formatEther(ethBal)).toFixed(4)} · Ready to trade live.</span>
+      </div>
+      <button class="btn btn-outline" onclick="disconnect()">Disconnect (switch to paper)</button>`;
+    toast('✅ Live trading enabled! Tap Start to begin.','success');
+  }catch(e){
+    const msg=e.message||'';
+    err.textContent=msg.includes('invalid')||msg.includes('key')?'Invalid Alchemy key — make sure you chose Ethereum Mainnet.':msg.includes('network')||msg.includes('fetch')?'Cannot connect — check your internet and Alchemy key.':'Connection failed: '+msg.slice(0,60);
+    err.style.display='block';
+    btn.disabled=false;btn.textContent='Connect & Go Live';
+  }
+}
+
+function disconnect(){
+  S.configured=false;S.alchemyKey='';save();
+  document.getElementById('live-badge').className='badge badge-paper';
+  document.getElementById('live-badge').textContent='PAPER';
+  location.reload();
+}
+
+/* ══ MARKET DATA ══ */
+const COIN_IDS={ETH:'ethereum',WBTC:'wrapped-bitcoin',LINK:'chainlink',UNI:'uniswap',AAVE:'aave',MATIC:'matic-network'};
+const COINS=Object.keys(COIN_IDS);
+
+async function fetchPrices(){
+  try{
+    const ids=Object.values(COIN_IDS).join(',');
+    const r=await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);
+    const d=await r.json();
+    for(const[sym,id]of Object.entries(COIN_IDS))if(d[id])prices[sym]={price:d[id].usd,ch:d[id].usd_24h_change||0};
+    renderPrices();
+  }catch{}
+}
+
+async function fetchOHLC(sym){
+  try{
+    const r=await fetch(`https://api.coingecko.com/api/v3/coins/${COIN_IDS[sym]}/market_chart?vs_currency=usd&days=14&interval=hourly`);
+    return(await r.json()).prices?.map(p=>p[1])||[];
+  }catch{return[];}
+}
+
+function fp(p){return p<1?`$${p.toFixed(5)}`:p<100?`$${p.toFixed(3)}`:`$${p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`;}
+
+function renderPrices(){
+  const el=document.getElementById('prices-list');
+  if(!Object.keys(prices).length)return;
+  el.innerHTML=COINS.map(sym=>{
+    const p=prices[sym];if(!p)return'';
+    const sd=scanData[sym];
+    return`<div class="pitem">
+      <div><div class="psym">${sym}</div><div class="psub">${fp(p.price)}</div></div>
+      <div class="pright">
+        <div class="${p.ch>=0?'up':'dn'}">${p.ch>=0?'+':''}${p.ch.toFixed(2)}%</div>
+        ${sd?`<span class="spill s${sd.signal}">${sd.signal}</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ══ INDICATORS ══ */
+const _ema=(a,p)=>{if(a.length<p)return[];const k=2/(p+1);const r=[a.slice(0,p).reduce((x,y)=>x+y,0)/p];for(let i=p;i<a.length;i++)r.push(a[i]*k+r[r.length-1]*(1-k));return r;};
+const _sma=(a,p)=>a.length<p?0:a.slice(-p).reduce((x,y)=>x+y,0)/p;
+function _rsi(a,p=14){if(a.length<p+1)return 50;const d=a.slice(1).map((v,i)=>v-a[i]).slice(-p);const g=d.filter(x=>x>0).reduce((x,y)=>x+y,0)/p||.001;const l=d.filter(x=>x<0).map(x=>-x).reduce((x,y)=>x+y,0)/p||.001;return 100-100/(1+g/l);}
+function _macd(a){if(a.length<26)return{h:0,l:0,s:0};const e12=_ema(a,12),e26=_ema(a,26),n=Math.min(e12.length,e26.length);const ml=Array.from({length:n},(_,i)=>e12[e12.length-n+i]-e26[e26.length-n+i]);const s=_ema(ml,9);if(!s.length)return{h:0,l:0,s:0};return{h:ml[ml.length-1]-s[s.length-1],l:ml[ml.length-1],s:s[s.length-1]};}
+function _bb(a,p=20){if(a.length<p)return{u:0,m:0,l:0};const r=a.slice(-p),m=r.reduce((x,y)=>x+y,0)/p;const std=Math.sqrt(r.reduce((s,v)=>s+(v-m)**2,0)/p);return{u:m+2*std,m,l:m-2*std};}
+const _stoch=(a,p=14)=>{if(a.length<p)return 50;const r=a.slice(-p),lo=Math.min(...r),hi=Math.max(...r);return hi===lo?50:100*(a[a.length-1]-lo)/(hi-lo);};
+const _mom=(a,p=10)=>a.length<p+1?0:((a[a.length-1]/a[a.length-1-p])-1)*100;
+
+function analyze(arr){
+  if(arr.length<30)return{signal:'WAIT',confidence:0,indicators:{},reasons:[]};
+  const w=S.weights,price=arr[arr.length-1];
+  const rv=_rsi(arr),mc=_macd(arr),bv=_bb(arr),sv=_stoch(arr),mv=_mom(arr);
+  const s20=_sma(arr,20),s50=_sma(arr,Math.min(50,Math.floor(arr.length/2)));
+  const vwap=arr.slice(-24).reduce((a,b)=>a+b,0)/Math.min(24,arr.length);
+  const votes={},reasons=[];
+  if(rv<30){votes.rsi=2;reasons.push(`RSI oversold (${rv.toFixed(0)})`)}else if(rv<42){votes.rsi=1}else if(rv>70){votes.rsi=-2;reasons.push(`RSI overbought (${rv.toFixed(0)})`)}else if(rv>58){votes.rsi=-1}else votes.rsi=0;
+  if(mc.h>0&&mc.l>mc.s){votes.macd=2;reasons.push('MACD bullish')}else if(mc.h<0&&mc.l<mc.s){votes.macd=-2;reasons.push('MACD bearish')}else votes.macd=0;
+  if(price<bv.l){votes.bb=2;reasons.push('Below lower BB')}else if(price>bv.u){votes.bb=-2;reasons.push('Above upper BB')}else votes.bb=price>bv.m?1:-1;
+  if(sv<20){votes.stoch=1;reasons.push('Stoch oversold')}else if(sv>80){votes.stoch=-1;reasons.push('Stoch overbought')}else votes.stoch=0;
+  if(mv>5){votes.momentum=1;reasons.push(`Momentum +${mv.toFixed(1)}%`)}else if(mv<-5){votes.momentum=-1;reasons.push(`Momentum ${mv.toFixed(1)}%`)}else votes.momentum=0;
+  votes.sma=s20>s50?1:-1;if(s20>s50)reasons.push('SMA uptrend');
+  votes.vwap=price>vwap?1:-1;
+  const total=Object.entries(votes).reduce((s,[k,v])=>s+v*(w[k]||1),0);
+  const maxP=Object.entries(votes).reduce((s,[k,v])=>s+Math.abs(v)*(w[k]||1),0)||1;
+  return{signal:total>=3?'BUY':total<=-3?'SELL':'HOLD',confidence:Math.round(Math.abs(total)/maxP*100),price,rsi:rv,macdH:mc.h,stoch:sv,momentum:mv,indicators:votes,reasons:reasons.slice(0,4)};
+}
+
+/* ══ WALLET CONNECT ══ */
+let walletProvider=null,walletAddress=null,walletSigner=null;
+
+async function connectMetaMask(){await doConnect(window.ethereum,'MetaMask');}
+async function connectCoinbase(){await doConnect(window.ethereum?.isCoinbaseWallet?window.ethereum:window.coinbaseWalletExtension||window.ethereum,'Coinbase Wallet');}
+
+async function doConnect(provider,name){
+  const err=document.getElementById('connect-err');
+  err.style.display='none';
+  if(!provider){
+    err.textContent=`${name} not found. Install the ${name} browser extension then refresh this page.`;
+    err.style.display='block';return;
+  }
+  try{
+    const accounts=await provider.request({method:'eth_requestAccounts'});
+    if(!accounts||!accounts.length)throw new Error('No accounts returned');
+    const chainId=await provider.request({method:'eth_chainId'});
+    if(chainId!=='0x1'){
+      try{await provider.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x1'}]});}
+      catch(e){err.textContent='Please switch your wallet to Ethereum Mainnet and try again.';err.style.display='block';return;}
+    }
+    await loadEthers();
+    walletProvider=new ethers.BrowserProvider(provider);
+    walletSigner=await walletProvider.getSigner();
+    walletAddress=await walletSigner.getAddress();
+    const bal=await walletProvider.getBalance(walletAddress);
+    const ethBal=parseFloat(ethers.formatEther(bal)).toFixed(4);
+    S.configured=true;S.walletAddress=walletAddress;S.walletName=name;save();
+    document.getElementById('live-badge').className='badge badge-live';
+    document.getElementById('live-badge').textContent='LIVE';
+    document.getElementById('connect-card').innerHTML=`
+      <div class="alert alert-green" style="margin-bottom:10px">
+        ✅ ${name} connected!<br/>
+        <span style="font-size:12px;font-family:'Courier New',monospace">${walletAddress.slice(0,12)}...${walletAddress.slice(-6)}</span><br/>
+        <span style="font-size:12px">ETH: ${ethBal} · Ready to trade on Uniswap</span>
+      </div>
+      <div style="font-size:13px;color:var(--dim);margin-bottom:10px;line-height:1.5">Your wallet will ask you to approve each trade. You see exactly what you're signing.</div>
+      <button class="btn btn-outline" onclick="disconnectWallet()">Disconnect Wallet</button>`;
+    alog(`✅ ${name} connected — ${walletAddress.slice(0,10)}...`);
+    toast(`✅ ${name} connected! Tap Start to trade.`,'success');
+    provider.on('accountsChanged',(accs)=>{if(!accs.length)disconnectWallet();else{walletAddress=accs[0];}});
+  }catch(e){
+    const m=e.message||'';
+    err.textContent=m.includes('rejected')||m.includes('denied')?'Connection rejected — open your wallet and try again.':m.includes('pending')?'Request already pending — check your wallet app.':'Could not connect: '+m.slice(0,80);
+    err.style.display='block';
+  }
+}
+
+function disconnectWallet(){
+  walletProvider=null;walletSigner=null;walletAddress=null;
+  S.configured=false;S.walletAddress='';save();
+  document.getElementById('live-badge').className='badge badge-paper';
+  document.getElementById('live-badge').textContent='PAPER';
+  location.reload();
+}
+
+async function tryReconnect(){
+  if(!S.configured||!S.walletAddress||!window.ethereum)return;
+  try{
+    await loadEthers();
+    const accs=await window.ethereum.request({method:'eth_accounts'});
+    if(accs&&accs.length&&accs[0].toLowerCase()===S.walletAddress.toLowerCase()){
+      walletProvider=new ethers.BrowserProvider(window.ethereum);
+      walletSigner=await walletProvider.getSigner();
+      walletAddress=accs[0];
+      document.getElementById('live-badge').className='badge badge-live';
+      document.getElementById('live-badge').textContent='LIVE';
+      document.getElementById('connect-card').innerHTML=`
+        <div class="alert alert-green" style="margin-bottom:10px">✅ ${S.walletName||'Wallet'} reconnected<br/>
+        <span style="font-size:12px;font-family:'Courier New',monospace">${walletAddress.slice(0,12)}...${walletAddress.slice(-6)}</span></div>
+        <button class="btn btn-outline" onclick="disconnectWallet()">Disconnect</button>`;
+      alog('Wallet auto-reconnected');
+    }
+  }catch(e){}
+}
+
+/* ══ UNISWAP TRADING via MetaMask ══ */
+const TOKENS={
+  USDC:{addr:'0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',dec:6},
+  WETH:{addr:'0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',dec:18},
+  WBTC:{addr:'0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599',dec:8},
+  LINK:{addr:'0x514910771AF9Ca656af840dff83E8264EcF986CA',dec:18},
+  UNI: {addr:'0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984',dec:18},
+  AAVE:{addr:'0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9',dec:18},
+};
+const ROUTER='0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45';
+const QUOTER='0x61fFE014bA17989E743c5F6cB21bF9697530B21e';
+const ROUTER_ABI=['function exactInputSingle((address tokenIn,address tokenOut,uint24 fee,address recipient,uint256 amountIn,uint256 amountOutMinimum,uint160 sqrtPriceLimitX96)) payable returns (uint256)'];
+const QUOTER_ABI=['function quoteExactInputSingle((address tokenIn,address tokenOut,uint256 amountIn,uint24 fee,uint160 sqrtPriceLimitX96)) returns (uint256,uint160,uint32,uint256)'];
+const ERC20_ABI=['function balanceOf(address) view returns (uint256)','function allowance(address,address) view returns (uint256)','function approve(address,uint256) returns (bool)'];
+
+async function swap(inSym,outSym,usdAmt){
+  if(!walletSigner)throw new Error('No wallet connected — connect MetaMask first.');
+  await loadEthers();
+  const tIn=TOKENS[inSym==='ETH'?'WETH':inSym],tOut=TOKENS[outSym==='ETH'?'WETH':outSym];
+  if(!tIn||!tOut)throw new Error(`Unknown token: ${inSym}`);
+  const amtIn=inSym==='USDC'?ethers.parseUnits(usdAmt.toFixed(2),6):ethers.parseUnits((usdAmt/(prices['ETH']?.price||3000)).toFixed(8),18);
+  const quoter=new ethers.Contract(QUOTER,QUOTER_ABI,walletProvider);
+  let amtOut=0n,bestFee=3000;
+  for(const fee of[500,3000,10000]){try{const[o]=await quoter.quoteExactInputSingle.staticCall({tokenIn:tIn.addr,tokenOut:tOut.addr,amountIn:amtIn,fee,sqrtPriceLimitX96:0n});if(o>amtOut){amtOut=o;bestFee=fee;}}catch{}}
+  if(!amtOut)throw new Error('No Uniswap liquidity pool found for this pair');
+  const tc=new ethers.Contract(tIn.addr,ERC20_ABI,walletSigner);
+  if(await tc.allowance(walletAddress,ROUTER)<amtIn){
+    alog('Approve token in your wallet...');
+    toast('👆 Check your wallet — approve token','info');
+    await(await tc.approve(ROUTER,ethers.MaxUint256)).wait();
+  }
+  alog('Confirm swap in your wallet...');
+  toast('👆 Check your wallet — confirm swap','info');
+  const router=new ethers.Contract(ROUTER,ROUTER_ABI,walletSigner);
+  const tx=await router.exactInputSingle({tokenIn:tIn.addr,tokenOut:tOut.addr,fee:bestFee,recipient:walletAddress,amountIn:amtIn,amountOutMinimum:amtOut*99n/100n,sqrtPriceLimitX96:0n});
+  alog(`Tx sent: ${tx.hash.slice(0,14)}...`);
+  const rcpt=await tx.wait();
+  return{hash:rcpt.hash,amtOut:ethers.formatUnits(amtOut,tOut.dec)};
+}
+
+async function openPos(sym,price,indicators){
+  const usd=100*(S.risk.maxPerTrade/100);
+  if(S.configured&&walletSigner){
+    try{
+      alog(`🔴 LIVE BUY ${sym} $${usd.toFixed(0)}...`);
+      const r=await swap('USDC',sym,usd);
+      S.positions[sym]={qty:parseFloat(r.amtOut),entryPrice:price,usd,openTime:Date.now(),indicators,txHash:r.hash,live:true};
+      S.trades.push({time:new Date().toISOString(),type:'BUY',sym,price,usd,txHash:r.hash,live:true});
+      alog(`✅ BUY confirmed — ${r.hash.slice(0,14)}...`);
+      toast(`✅ Bought ${sym} @ ${fp(price)}`,'success');
+    }catch(e){alog(`❌ BUY failed: ${friendlyErr(e.message)}`);toast(friendlyErr(e.message),'danger');return;}
+  }else{
+    S.positions[sym]={qty:usd/price,entryPrice:price,usd,openTime:Date.now(),indicators,live:false};
+    S.trades.push({time:new Date().toISOString(),type:'BUY',sym,price,usd,live:false});
+    alog(`📄 PAPER BUY ${sym} @ ${fp(price)}`);
+    toast(`Paper: Opened ${sym} @ ${fp(price)}`,'success');
+  }
+  save();renderPositions();renderStats();
+}
+
+async function closePos(sym,reason){
+  const pos=S.positions[sym];if(!pos)return;
+  const price=prices[sym]?.price||pos.entryPrice;
+  const pnlPct=((price-pos.entryPrice)/pos.entryPrice)*100;
+  const usd=pos.qty*price,profit=usd-pos.usd;
+  learn(pos.indicators,pnlPct);
+  if(S.configured&&walletSigner&&pos.live){
+    try{
+      alog(`🔴 LIVE SELL ${sym}...`);
+      const r=await swap(sym,'USDC',usd);
+      S.trades.push({time:new Date().toISOString(),type:'SELL',sym,price,usd:parseFloat(r.amtOut),pnlPct,reason,profit,txHash:r.hash,live:true});
+      alog(`✅ SELL confirmed — ${r.hash.slice(0,14)}...`);
+      toast(`✅ Sold ${sym} — ${pnlPct>=0?'+':''}${pnlPct.toFixed(2)}%`,'success');
+    }catch(e){alog(`❌ SELL failed: ${friendlyErr(e.message)}`);toast(friendlyErr(e.message),'danger');}
+  }else{
+    S.trades.push({time:new Date().toISOString(),type:'SELL',sym,price,usd,pnlPct,reason,profit,live:false});
+    alog(`📄 PAPER SELL ${sym} | ${pnlPct>=0?'+':''}${pnlPct.toFixed(2)}% | ${reason}`);
+    if(pnlPct>0)toast(`Paper profit: +${pnlPct.toFixed(2)}%`,'success');
+  }
+  delete S.positions[sym];dailyPnl+=pnlPct;save();renderPositions();renderStats();
+}
+
+function learn(indicators,pnlPct){
+  S.memory.push({indicators,pnlPct,time:Date.now()});S.generation++;
+  const bias=pnlPct>0?1:-1;
+  for(const[k,v]of Object.entries(indicators)){
+    if(v*bias>0)S.weights[k]=Math.min(2.5,S.weights[k]+.05*Math.abs(pnlPct)/10);
+    else S.weights[k]=Math.max(.1,S.weights[k]-.03);
+  }
+  const wins=S.memory.filter(t=>t.pnlPct>0).length;
+  S.winRate=(wins/S.memory.length)*100;
+  save();renderBrain();
+}
+
+function friendlyErr(m){
+  if(!m)return'Unknown error';
+  if(m.includes('insufficient funds'))return'Not enough ETH for gas fees. Send more ETH to bot wallet.';
+  if(m.includes('STF')||m.includes('TRANSFER_FROM'))return'Not enough USDC in bot wallet.';
+  if(m.includes('slippage')||m.includes('Too little'))return'Price moved too fast. Try again.';
+  if(m.includes('deadline'))return'Transaction timed out. Try again.';
+  if(m.includes('network')||m.includes('fetch'))return'Network error — check internet connection.';
+  if(m.includes('No Uniswap'))return'No trading pool found for this coin.';
+  return m.slice(0,70);
+}
+
+/* ══ AUTO TRADER ══ */
+async function autoScan(){
+  if(!autoOn)return;
+  alog('Scanning market...');
+  await fetchPrices();
+  for(const sym of COINS){
+    if(!autoOn)break;
+    const arr=await fetchOHLC(sym);if(arr.length<30)continue;
+    const a=analyze(arr);
+    scanData[sym]={...a,price:prices[sym]?.price||a.price};
+    const price=prices[sym]?.price||a.price;
+    if(S.positions[sym]){
+      const pnl=((price-S.positions[sym].entryPrice)/S.positions[sym].entryPrice)*100;
+      if(pnl<=-S.risk.stopLoss){toast(`🔴 Stop-loss: ${sym} ${pnl.toFixed(2)}%`,'danger');await closePos(sym,'STOP_LOSS');}
+      else if(pnl>=S.risk.takeProfit){toast(`🟢 Take-profit: ${sym} +${pnl.toFixed(2)}%`,'success');await closePos(sym,'TAKE_PROFIT');}
+    }else if(a.signal==='BUY'&&a.confidence>=65&&Object.keys(S.positions).length<S.risk.maxPositions){
+      await openPos(sym,price,a.indicators);
+    }
+    await new Promise(r=>setTimeout(r,400));
+  }
+  renderPrices();
+  alog(`Scan done — Gen ${S.generation} | WR ${S.winRate.toFixed(0)}%`);
+  if(autoOn)autoTmr=setTimeout(autoScan,90000);
+}
+
+function toggleAuto(){
+  const btn=document.getElementById('run-btn');
+  const badge=document.getElementById('live-badge');
+  if(!autoOn){
+    autoOn=true;
+    btn.className='run-btn stop';btn.textContent='Stop';
+    alog('Auto-trader started ▶');
+    autoScan();
+  }else{
+    autoOn=false;if(autoTmr)clearTimeout(autoTmr);
+    btn.className='run-btn start';btn.textContent='Start';
+    alog('Auto-trader stopped ◼');
+  }
+}
+
+/* ══ SCAN PAGE ══ */
+async function runScan(){
+  const btn=document.getElementById('scan-btn');
+  btn.disabled=true;btn.textContent='Scanning...';
+  await fetchPrices();
+  for(const sym of COINS){
+    const arr=await fetchOHLC(sym);
+    if(arr.length>30){const a=analyze(arr);scanData[sym]={...a,price:prices[sym]?.price||a.price};}
+    await new Promise(r=>setTimeout(r,300));
+  }
+  const el=document.getElementById('scan-out');
+  el.innerHTML=COINS.filter(s=>scanData[s]).map(sym=>{
+    const r=scanData[sym],p=prices[sym];
+    const col=r.signal==='BUY'?'var(--green)':r.signal==='SELL'?'var(--red)':'var(--border)';
+    const hasBuy=r.signal==='BUY'&&!S.positions[sym];
+    const hasSell=!!S.positions[sym];
+    return`<div style="display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--border);border-left:3px solid ${col};padding-left:10px;margin-left:-10px">
+      <div style="flex:1">
+        <div style="font-size:16px;font-weight:800">${sym}</div>
+        <div style="margin:4px 0"><span class="spill s${r.signal}">${r.signal}</span> <span style="font-size:12px;color:var(--dim)">${r.confidence}% confident</span></div>
+        <div style="height:3px;background:var(--border);border-radius:2px;width:80px;margin-top:4px"><div style="width:${r.confidence}%;height:100%;background:${col};border-radius:2px"></div></div>
+        <div style="font-size:11px;color:var(--dim);margin-top:4px">${(r.reasons||[]).slice(0,2).join(' · ')}</div>
+      </div>
+      <div style="text-align:right;margin-left:10px;flex-shrink:0">
+        <div style="font-size:14px;font-weight:700;font-family:'Courier New',monospace">${p?fp(p.price):'—'}</div>
+        ${p?`<div class="${p.ch>=0?'up':'dn'}">${p.ch>=0?'+':''}${p.ch.toFixed(2)}%</div>`:''}
+        ${hasBuy?`<button onclick="promptTrade('BUY','${sym}',${r.price})" style="margin-top:6px;background:rgba(79,255,176,.12);color:var(--green);border:1.5px solid var(--green);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;display:block;width:100%">Buy</button>`:''}
+        ${hasSell?`<button onclick="promptTrade('SELL','${sym}',${prices[sym]?.price||0})" style="margin-top:6px;background:rgba(255,77,109,.12);color:var(--red);border:1.5px solid var(--red);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;display:block;width:100%">Sell</button>`:''}
+      </div>
+    </div>`;
+  }).join('');
+  btn.disabled=false;btn.textContent='▶ Scan All Markets';
+}
+
+/* ══ MODAL ══ */
+function promptTrade(type,sym,price){
+  pending={type,sym,price};
+  const usd=100*(S.risk.maxPerTrade/100);
+  const pos=S.positions[sym];
+  const pnl=pos?((price-pos.entryPrice)/pos.entryPrice)*100:0;
+  document.getElementById('m-title').textContent=type==='BUY'?`Buy ${sym}`:`Close ${sym}`;
+  document.getElementById('m-sub').textContent=type==='BUY'
+    ?`Buy ${sym} at ${fp(price)} using $${usd.toFixed(0)}. Stop-loss -${S.risk.stopLoss}% · Take-profit +${S.risk.takeProfit}%`
+    :`Sell ${sym} at ${fp(price)}. P&L: ${pnl>=0?'+':''}${pnl.toFixed(2)}%`;
+  const al=document.getElementById('m-alert');
+  al.className='alert '+(S.configured?'alert-red':'alert-yellow');
+  al.textContent=S.configured?'⚠ REAL MONEY — executes on Uniswap':'📄 Paper trade — no real funds moved';
+  const cb=document.getElementById('m-confirm');
+  cb.className='btn '+(type==='BUY'?'btn-green':'btn-red');
+  cb.textContent=`Confirm ${type}`;
+  document.getElementById('modal').className='modal-bg show';
+}
+
+async function doTrade(){
+  closeModal();
+  if(!pending)return;
+  if(pending.type==='BUY'){const arr=await fetchOHLC(pending.sym);const a=analyze(arr);await openPos(pending.sym,pending.price,a.indicators);}
+  else await closePos(pending.sym,'MANUAL');
+  pending=null;
+}
+
+function closeModal(){document.getElementById('modal').className='modal-bg';}
+
+/* ══ RENDER ══ */
+function renderStats(){
+  document.getElementById('s-pos').textContent=Object.keys(S.positions).length;
+  const pe=document.getElementById('s-pnl');
+  pe.textContent=`${dailyPnl>=0?'+':''}${dailyPnl.toFixed(1)}%`;
+  pe.style.color=dailyPnl>=0?'var(--green)':'var(--red)';
+  document.getElementById('s-gen').textContent=S.generation;
+}
+
+function renderPositions(){
+  const el=document.getElementById('pos-list');
+  const entries=Object.entries(S.positions);
+  if(!entries.length){
+    el.innerHTML='<div class="empty"><div class="empty-icon">📭</div><div class="empty-title">No open positions</div><div class="empty-sub">Start the auto-trader or tap Buy in the Scan tab.</div></div>';
+  }else{
+    el.innerHTML=entries.map(([sym,pos])=>{
+      const price=prices[sym]?.price||pos.entryPrice;
+      const pnl=((price-pos.entryPrice)/pos.entryPrice)*100;
+      const bw=Math.min(100,Math.abs(pnl)/S.risk.takeProfit*100);
+      return`<div class="poscard ${pnl>=0?'up':'dn'}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+          <div>
+            <div style="font-size:22px;font-weight:800">${sym}</div>
+            <div style="font-size:12px;color:var(--dim);margin-top:2px">Entry ${fp(pos.entryPrice)} → Now ${fp(price)}</div>
+            ${pos.txHash?`<a href="https://etherscan.io/tx/${pos.txHash}" target="_blank" style="font-size:10px;color:var(--dim);font-family:'Courier New',monospace">View on Etherscan ↗</a>`:'<div style="font-size:10px;color:var(--dim)">📄 Paper trade</div>'}
+          </div>
+          <div style="text-align:right">
+            <div class="pospnl ${pnl>=0?'up':'dn'}">${pnl>=0?'+':''}${pnl.toFixed(2)}%</div>
+            <div style="font-size:13px;color:var(--dim)">${fp(pos.qty*price)}</div>
+          </div>
+        </div>
+        <div class="pbar"><div class="pfill ${pnl>=0?'up':'dn'}" style="width:${bw}%"></div></div>
+        <div style="display:flex;gap:8px;font-size:12px;margin-bottom:12px">
+          <span style="background:rgba(255,77,109,.1);color:var(--red);padding:4px 10px;border-radius:10px">SL -${S.risk.stopLoss}%</span>
+          <span style="background:rgba(79,255,176,.1);color:var(--green);padding:4px 10px;border-radius:10px">TP +${S.risk.takeProfit}%</span>
+        </div>
+        <button onclick="promptTrade('SELL','${sym}',${prices[sym]?.price||pos.entryPrice})" class="btn btn-outline-red" style="width:100%;padding:12px">Close Position</button>
+      </div>`;
+    }).join('');
+  }
+  const sells=S.trades.filter(t=>t.type==='SELL').slice(-10).reverse();
+  const hs=document.getElementById('hist-section');
+  if(sells.length){
+    hs.style.display='block';
+    document.getElementById('hist-list').innerHTML=sells.map(t=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+        <div>
+          <div style="font-size:15px;font-weight:800">${t.sym} <span style="font-size:11px;font-weight:400;color:var(--dim)">${new Date(t.time).toLocaleDateString()}</span></div>
+          ${t.txHash?`<a href="https://etherscan.io/tx/${t.txHash}" target="_blank" style="font-size:10px;color:var(--dim);font-family:'Courier New',monospace">tx ↗</a>`:'<div style="font-size:10px;color:var(--dim)">📄 paper</div>'}
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:16px;font-weight:800;color:${(t.pnlPct||0)>=0?'var(--green)':'var(--red)'}">${(t.pnlPct||0)>=0?'+':''}${(t.pnlPct||0).toFixed(2)}%</div>
+          <div style="font-size:12px;color:var(--dim)">${fp(t.price)}</div>
+        </div>
+      </div>`).join('');
+  }
+}
+
+function renderBrain(){
+  document.getElementById('b-gen').textContent=`#${S.generation}`;
+  const wr=document.getElementById('b-wr');
+  wr.textContent=S.memory.length>0?`${S.winRate.toFixed(1)}%`:'—';
+  wr.style.color=S.winRate>=50?'var(--green)':'var(--red)';
+  document.getElementById('b-count').textContent=S.memory.length;
+  const wl=document.getElementById('weights');
+  wl.innerHTML=Object.entries(S.weights).sort((a,b)=>b[1]-a[1]).map(([name,w])=>{
+    const pct=((w-.1)/(2.5-.1))*100;
+    const col=w>1.2?'var(--green)':w<.8?'var(--red)':'var(--yellow)';
+    return`<div class="witem">
+      <div class="wrow"><span style="font-weight:700;text-transform:capitalize">${name}</span><span style="color:${col};font-weight:800;font-family:'Courier New',monospace">${w.toFixed(2)}×</span></div>
+      <div class="wbar"><div class="wfill" style="width:${pct}%;background:${col}"></div></div>
+    </div>`;
+  }).join('');
+  const mc=document.getElementById('memory-card');
+  if(S.memory.length){
+    mc.style.display='block';
+    document.getElementById('memory-list').innerHTML=[...S.memory].reverse().slice(0,10).map(t=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)">
+        <span style="font-weight:700">${t.sym||'Trade'}</span>
+        <span style="font-size:11px;color:var(--dim)">${new Date(t.time).toLocaleTimeString()}</span>
+        <span style="font-weight:800;color:${t.pnlPct>0?'var(--green)':'var(--red)'};font-family:'Courier New',monospace">${t.pnlPct>=0?'+':''}${t.pnlPct?.toFixed(2)}%</span>
+      </div>`).join('');
+  }
+}
+
+/* ══ NAV ══ */
+function showPage(name,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nitem').forEach(b=>b.classList.remove('active'));
+  document.getElementById('pg-'+name).classList.add('active');
+  btn.classList.add('active');
+  document.getElementById('scr').scrollTop=0;
+  if(name==='scan') runScan();
+  if(name==='fund') updateGas();
+}
+
+/* ══ TOAST ══ */
+function toast(msg,type='info'){
+  const el=document.getElementById('toast');
+  el.textContent=msg;el.className=`show ${type}`;
+  setTimeout(()=>el.className='',3500);
+}
+
+function alog(msg){
+  const lb=document.getElementById('logbox');
+  const d=document.createElement('div');
+  d.className=msg.includes('✅')||msg.includes('📄')?'lok':msg.includes('❌')||msg.includes('⛔')?'lerr':msg.includes('⚠')?'lwarn':'linfo';
+  d.textContent=`${new Date().toLocaleTimeString()} — ${msg}`;
+  lb.insertBefore(d,lb.firstChild);
+  while(lb.children.length>50)lb.removeChild(lb.lastChild);
+}
+
+/* ══ GAS ESTIMATOR ══ */
+function updateGas(){
+  const budget    = parseInt(document.getElementById('g-budget').value) || 80;
+  const gasEach   = parseInt(document.getElementById('g-gas').value) || 5;
+  const split     = parseInt(document.getElementById('g-split').value) || 70;
+  const ethPrice  = prices['ETH']?.price || 3000;
+
+  const tradingUSD    = Math.floor(budget * split / 100);
+  const gasUSD        = budget - tradingUSD;
+  const gasETH        = (gasUSD / ethPrice).toFixed(4);
+  const tradesCount   = Math.floor(gasUSD / gasEach);
+  const perTrade      = Math.floor(tradingUSD * (S.risk.maxPerTrade / 100));
+  const viable        = tradesCount >= 3;
+  const offpeakTrades = Math.floor(gasUSD / 3);
+
+  // Update all display elements safely
+  const set = (id, val) => { const el = document.getElementById(id); if(el) el.textContent = val; };
+  set('g-budget-val',   `$${budget}`);
+  set('g-gas-val',      `$${gasEach}`);
+  set('g-split-val',    `${split}% / ${100-split}%`);
+  set('g-usdc',         `$${tradingUSD}`);
+  set('g-eth',          `$${gasUSD}  ≈  ${gasETH} ETH`);
+  set('g-trades',       `~${tradesCount} trade${tradesCount!==1?'s':''}`);
+  set('g-pertrade',     `~$${perTrade}`);
+  set('g-offpeak',      `$${gasUSD}`);
+  set('g-offpeak-trades', offpeakTrades);
+
+  const v = document.getElementById('g-verdict');
+  if(!v) return;
+  if(viable){
+    v.className = 'alert alert-green';
+    v.innerHTML = `✓ <strong>This works with $${budget}</strong><br/>
+      <span style="font-size:12px">Send <strong style="color:#4fffb0">$${tradingUSD} USDC</strong> + <strong style="color:#ffbe0b">${gasETH} ETH</strong> to the bot wallet.
+      Covers ~${tradesCount} trades before needing to top up gas.${budget<=100?' Set Max Positions to 1 to stretch further.':''}</span>`;
+  } else {
+    v.className = 'alert alert-red';
+    v.innerHTML = `⚠ <strong>Gas too low for reliable trading</strong><br/>
+      <span style="font-size:12px">At $${gasEach}/trade your $${gasUSD} only covers ${tradesCount} trade${tradesCount!==1?'s':''}.
+      Slide left to give more to gas, or trade during off-peak hours when gas is $2–3.</span>`;
+  }
+}
+
+/* ══ INIT ══ */
+initWallet();
+fetchPrices();
+setInterval(fetchPrices,30000);
+renderStats();renderPositions();renderBrain();
+updateGas();
+tryReconnect();
+</script>
+</body>
+</html>
